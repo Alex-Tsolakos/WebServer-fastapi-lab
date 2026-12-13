@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<!--
+  src/library-api.html: η ίδια βιβλιοθήκη με το library.php, αλλά μέσω REST API
+
+  Το library.php συνδέεται απευθείας στη MySQL. Αυτή η σελίδα δεν ξέρει
+  καν ότι υπάρχει MySQL: στέλνει αιτήματα HTTP στο FastAPI (/api/books)
+  και παίρνει πίσω JSON. Ανοίξτε τα DevTools του browser, καρτέλα Network,
+  για να δείτε κάθε αίτημα και κάθε απάντηση.
+
+  Τα σχόλια [SITE X] δείχνουν τα σημεία όπου η σελίδα μιλά με το API:
+    [SITE 1]  Η διεύθυνση του API
+    [SITE 2]  GET /api/books με αναζήτηση και ταξινόμηση
+    [SITE 3]  Εμφάνιση των βιβλίων από το JSON
+    [SITE 4]  POST /api/books για νέο βιβλίο
+    [SITE 5]  DELETE /api/books/{id}
+    [SITE 6]  Χειρισμός σφαλμάτων (κωδικοί κατάστασης)
+-->
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Βιβλιοθήκη μέσω API, Docker Lab</title>
+    <style>
+        :root {
+            --bg: #f5f6f8;
+            --surface: #ffffff;
+            --ink: #1f2933;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --accent: #f5b800;
+            --accent-ink: #3d2e00;
+            --danger: #b42318;
+            --radius: 12px;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #111418;
+                --surface: #1a1f25;
+                --ink: #e8eaed;
+                --muted: #9aa3ad;
+                --line: #2b323a;
+                --danger: #f97066;
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--ink);
+            line-height: 1.5;
+        }
+        .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+        header { background: var(--surface); border-bottom: 1px solid var(--line); }
+        header .wrap {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 16px; padding-top: 20px; padding-bottom: 20px; flex-wrap: wrap;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logo {
+            width: 44px; height: 44px; border-radius: 10px;
+            background: var(--accent); color: var(--accent-ink);
+            display: grid; place-items: center; font-size: 22px; font-weight: 700;
+        }
+        h1 { font-size: 1.5rem; margin: 0; }
+        .subtitle { margin: 0; color: var(--muted); font-size: .9rem; }
+        .stat {
+            background: var(--bg); border: 1px solid var(--line);
+            border-radius: 999px; padding: 6px 14px; font-size: .9rem; color: var(--muted);
+        }
+        .stat strong { color: var(--ink); }
+
+        form.toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 8px; }
+        input, select {
+            font: inherit; color: var(--ink); background: var(--surface);
+            border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
+        }
+        .toolbar input[type="search"] { flex: 1 1 280px; }
+        input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+        button {
+            font: inherit; font-weight: 600; cursor: pointer;
+            background: var(--accent); color: var(--accent-ink);
+            border: 0; border-radius: 10px; padding: 10px 20px;
+        }
+        button:disabled { opacity: .6; cursor: progress; }
+
+        details.add {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 12px 16px; margin: 12px 0 8px;
+        }
+        details.add summary { cursor: pointer; font-weight: 600; }
+        form.add-form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+        form.add-form input[name="title"], form.add-form input[name="author"] { flex: 1 1 220px; }
+        form.add-form input[name="publication_year"] { flex: 0 1 140px; }
+
+        .results-info { color: var(--muted); font-size: .9rem; margin: 8px 0 20px; }
+
+        .grid {
+            display: grid; gap: 16px;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            padding-bottom: 40px;
+        }
+        .book {
+            position: relative;
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 16px;
+            display: flex; gap: 14px; align-items: flex-start;
+        }
+        .cover {
+            position: relative; overflow: hidden;
+            flex: 0 0 64px; height: 96px; border-radius: 6px;
+            display: grid; place-items: center;
+            color: #fff; font-weight: 700; font-size: 1.1rem; letter-spacing: .5px;
+            box-shadow: inset -4px 0 0 rgba(0,0,0,.15);
+        }
+        /* Το εξώφυλλο καλύπτει τα αρχικά. Αν δεν φορτώσει, μένουν τα αρχικά. */
+        .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .book h2 { font-size: 1rem; margin: 0 0 4px; line-height: 1.3; padding-right: 28px; }
+        .book .author { margin: 0; color: var(--muted); font-size: .9rem; }
+        .year {
+            display: inline-block; margin-top: 10px; font-size: .8rem; font-weight: 600;
+            background: var(--bg); border: 1px solid var(--line);
+            border-radius: 999px; padding: 2px 10px;
+        }
+        .delete {
+            position: absolute; top: 10px; right: 10px;
+            background: transparent; color: var(--muted);
+            padding: 2px 8px; font-size: 1.1rem; line-height: 1;
+        }
+        .delete:hover { color: var(--danger); }
+
+        .message {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 14px 18px; margin: 12px 0;
+        }
+        .message.error { border-color: #e5a50a; }
+        .message.ok { border-color: #3fa66b; }
+        .empty {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted);
+        }
+
+        footer { color: var(--muted); font-size: .8rem; padding: 20px 0 40px; text-align: center; }
+        footer a { color: inherit; }
+        footer code { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="wrap">
+        <div class="brand">
+            <div class="logo" aria-hidden="true">📚</div>
+            <div>
+                <h1>Βιβλιοθήκη μέσω API</h1>
+                <p class="subtitle">Δεδομένα από το REST API <code>/api/books</code> (FastAPI)</p>
+            </div>
+        </div>
+        <span class="stat" id="stat" hidden><strong id="total">0</strong> βιβλία στη βάση</span>
+    </div>
+</header>
+
+<main class="wrap">
+    <div id="message" class="message" role="status" hidden></div>
+
+    <form class="toolbar" id="search-form" role="search">
+        <input type="search" name="q" placeholder="Αναζήτηση τίτλου ή συγγραφέα…" aria-label="Αναζήτηση">
+        <select name="sort" aria-label="Ταξινόμηση">
+            <option value="title">Τίτλος</option>
+            <option value="author">Συγγραφέας</option>
+            <option value="newest">Νεότερα πρώτα</option>
+            <option value="oldest">Παλαιότερα πρώτα</option>
+        </select>
+        <button type="submit">Αναζήτηση</button>
+    </form>
+
+    <details class="add">
+        <summary>Προσθήκη βιβλίου</summary>
+        <form class="add-form" id="add-form">
+            <input name="title" placeholder="Τίτλος" aria-label="Τίτλος" required maxlength="255">
+            <input name="author" placeholder="Συγγραφέας" aria-label="Συγγραφέας" required maxlength="255">
+            <input name="publication_year" type="number" placeholder="Έτος" aria-label="Έτος έκδοσης">
+            <button type="submit">Αποθήκευση</button>
+        </form>
+    </details>
+
+    <p class="results-info" id="results-info"></p>
+    <section class="grid" id="grid" aria-live="polite"></section>
+</main>
+
+<footer>
+    Docker Lab: <code>nginx</code> + <code>FastAPI</code> + <code>mysql</code>.
+    <a href="/api/docs">Τεκμηρίωση του API</a>, <a href="/library.php">Η ίδια σελίδα σε PHP</a>.
+    Εξώφυλλα από το <a href="https://openlibrary.org/dev/docs/api/covers">Open Library</a>.
+</footer>
+
+<script>
+// ---- [SITE 1] Η διεύθυνση του API -----------------------------------------
+// Σχετική διεύθυνση: ο browser ρωτά τον ίδιο server (nginx, θύρα 80),
+// και ο nginx προωθεί ό,τι ξεκινά με /api/ στο container του FastAPI.
+// Επειδή όλα έρχονται από την ίδια προέλευση, δεν χρειάζεται CORS.
+const API = "/api/books";
+
+const grid = document.getElementById("grid");
+const info = document.getElementById("results-info");
+const message = document.getElementById("message");
+const searchForm = document.getElementById("search-form");
+const addForm = document.getElementById("add-form");
+
+// Οι παράμετροι αναζήτησης ζουν και στο URL της σελίδας (?q=...&sort=...),
+// όπως στο library.php, ώστε ένας σύνδεσμος να δείχνει την ίδια αναζήτηση.
+const params = new URLSearchParams(location.search);
+searchForm.q.value = params.get("q") ?? "";
+searchForm.sort.value = params.get("sort") ?? "title";
+if (!searchForm.sort.value) searchForm.sort.value = "title";
+
+function showMessage(text, kind) {
+    message.textContent = text;
+    message.className = "message " + kind;
+    message.hidden = false;
+}
+
+// ---- [SITE 6] Χειρισμός σφαλμάτων ------------------------------------------
+// Ο κωδικός κατάστασης λέει αν πέτυχε το αίτημα. Σε σφάλμα το FastAPI
+// στέλνει JSON με πεδίο "detail": κείμενο (404, 503) ή λίστα με ένα
+// στοιχείο για κάθε πεδίο που απέτυχε στον έλεγχο (422).
+async function apiError(response) {
+    let detail = "";
+    try {
+        const body = await response.json();
+        detail = Array.isArray(body.detail)
+            ? body.detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join(", ")
+            : body.detail;
+    } catch { /* απάντηση χωρίς JSON */ }
+    return `Σφάλμα ${response.status}${detail ? ": " + detail : ""}`;
+}
+
+// Χρώμα «εξωφύλλου» από τον τίτλο: crc32 % 360, όπως η coverColor() της PHP
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+});
+function coverColor(text) {
+    let crc = 0xFFFFFFFF;
+    for (const byte of new TextEncoder().encode(text)) crc = CRC_TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+    return ((crc ^ 0xFFFFFFFF) >>> 0) % 360;
+}
+// Εξώφυλλα: covers.json αντιστοιχίζει τίτλο σε αριθμό εξωφύλλου του Open Library
+let COVERS = {};
+const coversReady = fetch("covers.json").then(r => r.ok ? r.json() : {}).then(c => { COVERS = c; }).catch(() => {});
+function coverImage(title) {
+    const id = COVERS[title];
+    if (!id) return null;
+    const img = document.createElement("img");
+    img.src = `https://covers.openlibrary.org/b/id/${id}-M.jpg`;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => img.remove());
+    return img;
+}
+function initials(title) {
+    return title.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean)
+        .slice(0, 2).map(w => [...w][0]).join("").toUpperCase();
+}
+
+// ---- [SITE 3] Εμφάνιση των βιβλίων από το JSON -----------------------------
+// Κάθε στοιχείο του items είναι ένα βιβλίο: {id, title, author, publication_year}.
+// Γράφουμε το κείμενο με textContent και όχι με innerHTML, ώστε ό,τι έρθει
+// από τη βάση να εμφανίζεται ως κείμενο (προστασία από XSS, όπως η e() της PHP).
+function renderBooks(page, q) {
+    grid.replaceChildren();
+    info.textContent = q
+        ? `${page.total} αποτελέσματα για «${q}»`
+        : (page.total > page.items.length
+            ? `Εμφανίζονται ${page.items.length} από ${page.total} βιβλία`
+            : "Εμφανίζονται όλα τα βιβλία");
+
+    if (page.items.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "Δεν βρέθηκαν βιβλία.";
+        grid.append(empty);
+        return;
+    }
+    for (const book of page.items) {
+        const card = document.createElement("article");
+        card.className = "book";
+
+        const cover = document.createElement("div");
+        cover.className = "cover";
+        cover.setAttribute("aria-hidden", "true");
+        cover.style.background = `hsl(${coverColor(book.title)} 45% 42%)`;
+        cover.textContent = initials(book.title);
+        const img = coverImage(book.title);
+        if (img) cover.append(img);
+
+        const body = document.createElement("div");
+        const h2 = document.createElement("h2");
+        h2.textContent = book.title;
+        const author = document.createElement("p");
+        author.className = "author";
+        author.textContent = book.author;
+        body.append(h2, author);
+        if (book.publication_year !== null) {
+            const year = document.createElement("span");
+            year.className = "year";
+            year.textContent = book.publication_year;
+            body.append(year);
+        }
+
+        const del = document.createElement("button");
+        del.className = "delete";
+        del.type = "button";
+        del.textContent = "×";
+        del.title = "Διαγραφή";
+        del.setAttribute("aria-label", `Διαγραφή: ${book.title}`);
+        del.addEventListener("click", () => deleteBook(book));
+
+        card.append(cover, body, del);
+        grid.append(card);
+    }
+}
+
+// ---- [SITE 2] GET /api/books -----------------------------------------------
+// Η αναζήτηση και η ταξινόμηση πηγαίνουν ως παράμετροι query.
+// Π.χ. GET /api/books?q=Καζαντζάκης&sort=newest&limit=100
+// Το URLSearchParams κωδικοποιεί σωστά τα ελληνικά (percent-encoding).
+async function loadBooks() {
+    await coversReady;
+    const q = searchForm.q.value.trim();
+    const sort = searchForm.sort.value;
+    const query = new URLSearchParams({ q, sort, limit: 100 });
+    try {
+        const response = await fetch(`${API}?${query}`);
+        if (!response.ok) {
+            showMessage(await apiError(response), "error");
+            return;
+        }
+        const page = await response.json();  // το σώμα της απάντησης, από JSON σε αντικείμενο
+        renderBooks(page, q);
+        // Χωρίς φίλτρο, το total είναι όλα τα βιβλία της βάσης. Με φίλτρο
+        // κάνουμε ένα δεύτερο, μικρό αίτημα για το συνολικό πλήθος.
+        const all = q ? await (await fetch(`${API}?limit=1`)).json() : page;
+        document.getElementById("total").textContent = all.total;
+        document.getElementById("stat").hidden = false;
+    } catch {
+        showMessage("Δεν υπάρχει επικοινωνία με το API. Τρέχει το container api;", "error");
+    }
+}
+
+// ---- [SITE 4] POST /api/books ----------------------------------------------
+// Στέλνουμε το νέο βιβλίο ως JSON στο σώμα του αιτήματος, με header
+// Content-Type: application/json. Αν πετύχει, το API απαντά 201 Created
+// και επιστρέφει το βιβλίο μαζί με το id που του έδωσε η βάση.
+async function addBook(event) {
+    event.preventDefault();
+    const year = addForm.publication_year.value;
+    const book = {
+        title: addForm.title.value.trim(),
+        author: addForm.author.value.trim(),
+        publication_year: year === "" ? null : Number(year),
+    };
+    const button = addForm.querySelector("button");
+    button.disabled = true;
+    try {
+        const response = await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(book),
+        });
+        if (response.status === 201) {
+            const created = await response.json();
+            showMessage(`Προστέθηκε το «${created.title}» με id ${created.id}.`, "ok");
+            addForm.reset();
+            await loadBooks();
+        } else {
+            showMessage(await apiError(response), "error");
+        }
+    } catch {
+        showMessage("Δεν υπάρχει επικοινωνία με το API.", "error");
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// ---- [SITE 5] DELETE /api/books/{id} ---------------------------------------
+// Επιτυχία = 204 No Content (χωρίς σώμα). 404 = το βιβλίο δεν υπάρχει πια.
+async function deleteBook(book) {
+    if (!confirm(`Διαγραφή του «${book.title}»;`)) return;
+    try {
+        const response = await fetch(`${API}/${book.id}`, { method: "DELETE" });
+        if (response.status === 204) {
+            showMessage(`Διαγράφηκε το «${book.title}».`, "ok");
+            await loadBooks();
+        } else {
+            showMessage(await apiError(response), "error");
+        }
+    } catch {
+        showMessage("Δεν υπάρχει επικοινωνία με το API.", "error");
+    }
+}
+
+searchForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const query = new URLSearchParams();
+    if (searchForm.q.value.trim()) query.set("q", searchForm.q.value.trim());
+    if (searchForm.sort.value !== "title") query.set("sort", searchForm.sort.value);
+    history.replaceState(null, "", query.size ? `?${query}` : location.pathname);
+    message.hidden = true;
+    loadBooks();
+});
+searchForm.sort.addEventListener("change", () => searchForm.requestSubmit());
+addForm.addEventListener("submit", addBook);
+
+loadBooks();
+</script>
+</body>
+</html>

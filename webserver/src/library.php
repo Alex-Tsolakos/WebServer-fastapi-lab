@@ -114,6 +114,9 @@ function coverColor(string $title): int
     return crc32($title) % 360;
 }
 
+// Εξώφυλλα: covers.json αντιστοιχίζει τίτλο σε αριθμό εξωφύλλου του Open Library
+$covers = json_decode(@file_get_contents(__DIR__ . '/covers.json') ?: '{}', true) ?: [];
+
 function initials(string $title): string
 {
     $words = preg_split('/\s+/u', preg_replace('/[^\p{L}\p{N}\s]/u', '', $title), -1, PREG_SPLIT_NO_EMPTY);
@@ -210,11 +213,14 @@ function initials(string $title): string
         }
         .book:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
         .cover {
-            flex: 0 0 56px; height: 78px; border-radius: 6px;
+            position: relative; overflow: hidden;
+            flex: 0 0 64px; height: 96px; border-radius: 6px;
             display: grid; place-items: center;
             color: #fff; font-weight: 700; font-size: 1.1rem; letter-spacing: .5px;
             box-shadow: inset -4px 0 0 rgba(0,0,0,.15);
         }
+        /* Το εξώφυλλο καλύπτει τα αρχικά. Αν δεν φορτώσει, μένουν τα αρχικά. */
+        .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
         .book h2 { font-size: 1rem; margin: 0 0 4px; line-height: 1.3; }
         .book .author { margin: 0; color: var(--muted); font-size: .9rem; }
         .year {
@@ -290,6 +296,9 @@ function initials(string $title): string
                     <article class="book">
                         <div class="cover" style="background: hsl(<?= coverColor($book['title']) ?> 45% 42%)" aria-hidden="true">
                             <?= e(initials($book['title'])) ?>
+                            <?php if (isset($covers[$book['title']])): ?>
+                                <img src="https://covers.openlibrary.org/b/id/<?= (int) $covers[$book['title']] ?>-M.jpg" alt="" loading="lazy" onerror="this.remove()">
+                            <?php endif; ?>
                         </div>
                         <div>
                             <h2><?= e($book['title']) ?></h2>
@@ -308,6 +317,7 @@ function initials(string $title): string
 
 <footer>
     Docker Lab · <code>nginx</code> + <code>php-fpm</code> + <code>mysql</code> · PHP <?= e(PHP_VERSION) ?>
+    <br>Εξώφυλλα από το <a href="https://openlibrary.org/dev/docs/api/covers">Open Library</a>
 </footer>
 
 </body>
