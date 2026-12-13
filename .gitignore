@@ -2,3 +2,5 @@
 webserver/database/
 # Αρχεία καταγραφής του nginx
 webserver/logs/nginx/*.log
+# Προσωρινά αρχεία της Python
+__pycache__/
