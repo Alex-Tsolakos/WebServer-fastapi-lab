@@ -4,17 +4,19 @@
 services:
   nginx:
     container_name: nginx
+    restart: unless-stopped
     build: ./docker/nginx
     depends_on:
       - php
     ports:
-      - "80:80"
+      - "8088:80"
     volumes:
       - ./logs/nginx:/var/log/nginx
       - ./src:/var/www/html
 
   php:
     container_name: php
+    restart: unless-stopped
     build: ./docker/php
     depends_on:
       mysql:
@@ -28,17 +30,46 @@ services:
   mysql:
     image: mysql:8.4
     container_name: mysql
+    restart: unless-stopped
     env_file:
       - ./env/mysql.env
-    ports:
-      - "3306:3306"
+    # Η MySQL χρειάζεται μόνο μέσα στο δίκτυο του Docker, γι' αυτό δεν
+    # δημοσιεύουμε τη θύρα 3306 και δεν συγκρούεται με άλλη MySQL του υπολογιστή.
     volumes:
       - ./database/mysql:/var/lib/mysql
+      # Στο πρώτο ξεκίνημα (άδειος φάκελος database) φορτώνεται μόνη της η βάση bookstore
+      - ./bookstore.sql:/docker-entrypoint-initdb.d/bookstore.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping"]
+      # Μέσω TCP: γίνεται healthy μόνο όταν έχει τελειώσει η φόρτωση της βάσης
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+      # Η πρώτη φόρτωση σε αργό υπολογιστή μπορεί να πάρει πάνω από ένα λεπτό
+      start_period: 180s
+
+  # REST API με FastAPI. Ο nginx προωθεί εδώ ό,τι ξεκινά με /api/
+  api:
+    container_name: api
+    restart: unless-stopped
+    build: ./api
+    depends_on:
+      mysql:
+        condition: service_healthy
+    # Ο κωδικός της MySQL διαβάζεται από το ίδιο αρχείο με τη βάση
+    env_file:
+      - ./env/mysql.env
+    environment:
+      DB_HOST: mysql
+      DB_NAME: bookstore
+      # Το fastapi dev ελέγχει ανά λίγο τα αρχεία για αλλαγές. Έτσι το reload
+      # δουλεύει και όταν το project βρίσκεται σε φάκελο των Windows.
+      WATCHFILES_FORCE_POLLING: "true"
+    ports:
+      - "8001:8000"
+    # Οι αλλαγές στον κώδικα του api/app φαίνονται αμέσως (fastapi dev)
+    volumes:
+      - ./api/app:/code/app
 
   phpmyadmin:
     image: phpmyadmin:5.2
