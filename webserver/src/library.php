@@ -130,114 +130,7 @@ function initials(string $title): string
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Βιβλιοθήκη · Docker Lab</title>
-    <style>
-        :root {
-            --bg: #f5f6f8;
-            --surface: #ffffff;
-            --ink: #1f2933;
-            --muted: #6b7280;
-            --line: #e5e7eb;
-            --accent: #f5b800;      /* το κίτρινο των διαφανειών */
-            --accent-ink: #3d2e00;
-            --radius: 12px;
-        }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg: #111418;
-                --surface: #1a1f25;
-                --ink: #e8eaed;
-                --muted: #9aa3ad;
-                --line: #2b323a;
-            }
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-            background: var(--bg);
-            color: var(--ink);
-            line-height: 1.5;
-        }
-        .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
-
-        header {
-            background: var(--surface);
-            border-bottom: 1px solid var(--line);
-        }
-        header .wrap {
-            display: flex; align-items: center; justify-content: space-between;
-            gap: 16px; padding-top: 20px; padding-bottom: 20px; flex-wrap: wrap;
-        }
-        .brand { display: flex; align-items: center; gap: 12px; }
-        .logo {
-            width: 44px; height: 44px; border-radius: 10px;
-            background: var(--accent); color: var(--accent-ink);
-            display: grid; place-items: center; font-size: 22px; font-weight: 700;
-        }
-        h1 { font-size: 1.5rem; margin: 0; }
-        .subtitle { margin: 0; color: var(--muted); font-size: .9rem; }
-        .stat {
-            background: var(--bg); border: 1px solid var(--line);
-            border-radius: 999px; padding: 6px 14px; font-size: .9rem; color: var(--muted);
-        }
-        .stat strong { color: var(--ink); }
-
-        form.toolbar {
-            display: flex; gap: 10px; flex-wrap: wrap; margin: 28px 0 8px;
-        }
-        .toolbar input[type="search"], .toolbar select {
-            font: inherit; color: var(--ink); background: var(--surface);
-            border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px;
-        }
-        .toolbar input[type="search"] { flex: 1 1 280px; }
-        .toolbar input:focus, .toolbar select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-        .toolbar button {
-            font: inherit; font-weight: 600; cursor: pointer;
-            background: var(--accent); color: var(--accent-ink);
-            border: 0; border-radius: 10px; padding: 10px 20px;
-        }
-        .toolbar a.reset { align-self: center; color: var(--muted); font-size: .9rem; }
-
-        .results-info { color: var(--muted); font-size: .9rem; margin: 8px 0 20px; }
-
-        .grid {
-            display: grid; gap: 16px;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            padding-bottom: 40px;
-        }
-        .book {
-            background: var(--surface); border: 1px solid var(--line);
-            border-radius: var(--radius); padding: 16px;
-            display: flex; gap: 14px; align-items: flex-start;
-            transition: transform .15s ease, box-shadow .15s ease;
-        }
-        .book:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
-        .cover {
-            position: relative; overflow: hidden;
-            flex: 0 0 64px; height: 96px; border-radius: 6px;
-            display: grid; place-items: center;
-            color: #fff; font-weight: 700; font-size: 1.1rem; letter-spacing: .5px;
-            box-shadow: inset -4px 0 0 rgba(0,0,0,.15);
-        }
-        /* Το εξώφυλλο καλύπτει τα αρχικά. Αν δεν φορτώσει, μένουν τα αρχικά. */
-        .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-        .book h2 { font-size: 1rem; margin: 0 0 4px; line-height: 1.3; }
-        .book .author { margin: 0; color: var(--muted); font-size: .9rem; }
-        .year {
-            display: inline-block; margin-top: 10px; font-size: .8rem; font-weight: 600;
-            background: var(--bg); border: 1px solid var(--line);
-            border-radius: 999px; padding: 2px 10px;
-        }
-
-        .empty, .error {
-            background: var(--surface); border: 1px solid var(--line);
-            border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted);
-        }
-        .error { border-color: #e5a50a; color: var(--ink); margin-top: 28px; }
-
-        footer { color: var(--muted); font-size: .8rem; padding: 20px 0 40px; text-align: center; }
-        footer code { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
-    </style>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
@@ -260,7 +153,7 @@ function initials(string $title): string
 <main class="wrap">
     <?php /* [ΒΑΣΗ 9] Αν η σύνδεση απέτυχε, δείχνουμε το μήνυμα του [ΒΑΣΗ 8] */ ?>
     <?php if ($error): ?>
-        <div class="error"><?= e($error) ?></div>
+        <div class="empty error"><?= e($error) ?></div>
     <?php else: ?>
 
         <form class="toolbar" method="get" role="search">

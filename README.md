@@ -212,6 +212,7 @@ webserver/
 │   ├── mysql.php             # έλεγχος σύνδεσης (PDO)
 │   ├── library.php           # λίστα βιβλίων (mysqli)
 │   ├── library-api.html      # λίστα βιβλίων μέσω του API
+│   ├── css/style.css         # κοινό στυλ των δύο σελίδων της βιβλιοθήκης
 │   └── covers.json           # εξώφυλλα των βιβλίων
 ├── logs/nginx/               # access.log, error.log
 └── database/mysql/           # δεδομένα MySQL (δημιουργείται αυτόματα)
