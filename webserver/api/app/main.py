@@ -22,12 +22,12 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
-# Όλα τα endpoints έχουν το πρόθεμα /api, ώστε ο nginx να τα ξεχωρίζει
+# Όλα τα endpoints έχουν το πρόθεμα /api, ώστε ο Nginx να τα ξεχωρίζει
 # από τις σελίδες PHP.
 api = APIRouter(prefix="/api")
 
 
-# Τα endpoints γράφονται εδώ, πάνω από το app.include_router(api).
+# Τα endpoints γράφονται εδώ, πριν από την app.include_router(api).
 
 
 app.include_router(api)
