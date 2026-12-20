@@ -1,0 +1,393 @@
+{
+  "info": {
+    "name": "Bookstore API (Lecture 9)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Αυτόματα tests για το REST API του bookstore. Ορίστε τη μεταβλητή baseUrl (προεπιλογή http://localhost:8088) και πατήστε Run collection."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8088"
+    },
+    {
+      "key": "bookId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. GET /api/hello",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Έχει πεδίο message\", () => pm.expect(pm.response.json()).to.have.property(\"message\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/hello",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "hello"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. GET /api/books (λίστα)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test(\"Κωδικός 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Έχει items, total, limit, offset\", () => pm.expect(body).to.include.all.keys(\"items\",\"total\",\"limit\",\"offset\"));",
+              "pm.test(\"Προεπιλεγμένο limit = 20\", () => { pm.expect(body.limit).to.eql(20); pm.expect(body.items.length).to.be.at.most(20); });",
+              "pm.test(\"Κάθε βιβλίο έχει id, title, author\", () => body.items.forEach(b => pm.expect(b).to.include.all.keys(\"id\",\"title\",\"author\",\"publication_year\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. GET /api/books?q=Καζαντζάκης (αναζήτηση)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test(\"Κωδικός 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Βρέθηκαν βιβλία\", () => pm.expect(body.total).to.be.above(0));",
+              "pm.test(\"Όλα του Καζαντζάκη\", () => body.items.forEach(b => pm.expect(b.author).to.include(\"Καζαντζάκης\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?q=Καζαντζάκης&sort=newest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Καζαντζάκης"
+            },
+            {
+              "key": "sort",
+              "value": "newest"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "4. GET /api/books?limit=1000 (άκυρο)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 422\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Το detail είναι λίστα σφαλμάτων\", () => pm.expect(pm.response.json().detail).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books?limit=1000",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "1000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. GET /api/books/1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"id = 1\", () => pm.expect(pm.response.json().id).to.eql(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. GET /api/books/999999 (δεν υπάρχει)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Έχει detail\", () => pm.expect(pm.response.json()).to.have.property(\"detail\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "7. POST /api/books (νέο βιβλίο)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test(\"Κωδικός 201 Created\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Έχει header Location\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/books/\" + body.id));",
+              "pm.test(\"Επιστρέφει το id που έδωσε η βάση\", () => pm.expect(body.id).to.be.a(\"number\"));",
+              "pm.collectionVariables.set(\"bookId\", body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Βιβλίο από το Postman\",\n  \"author\": \"Φοιτητής\",\n  \"publication_year\": 2026\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "8. POST /api/books με κενό τίτλο (άκυρο)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 422\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\",\n  \"author\": \"Φοιτητής\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/books",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books"
+          ]
+        }
+      }
+    },
+    {
+      "name": "9. PATCH /api/books/{{bookId}} (μερική ενημέρωση)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test(\"Κωδικός 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Άλλαξε μόνο το έτος\", () => { pm.expect(body.publication_year).to.eql(2027); pm.expect(body.title).to.eql(\"Βιβλίο από το Postman\"); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"publication_year\": 2027\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. DELETE /api/books/{{bookId}}",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 204 No Content\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Χωρίς σώμα\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "11. DELETE ξανά (ήδη διαγραμμένο)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Κωδικός 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/books/{{bookId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "books",
+            "{{bookId}}"
+          ]
+        }
+      }
+    }
+  ]
+}
